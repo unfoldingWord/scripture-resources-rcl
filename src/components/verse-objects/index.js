@@ -8,3 +8,4 @@ export { default as MilestoneObject } from './MilestoneObject';
 export { default as SectionObject } from './SectionObject';
 export { default as FootnoteObject } from './FootnoteObject';
 export { default as UnsupportedObject } from './UnsupportedObject';
+export { default as LexiconPopupContent, hasLexiconPopupData } from './LexiconPopupContent';

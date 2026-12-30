@@ -9,8 +9,59 @@ import { default as WordLexiconDetails } from 'tc-ui-toolkit/lib/WordLexiconDeta
 
 import { SelectionsContext } from '../selections/Selections.context';
 import { WordObject, OriginalWordObject } from '.';
+import LexiconPopupContent, { hasLexiconPopupData } from './LexiconPopupContent';
 
 const intervalBeforePopup = 500;  // delay 1/2 sec. before showing popup
+
+/**
+ * The lexicon details of an original language word. It is rendered only while the popup is open, so the lookup uses the
+ * lexicon data loaded by then.
+ */
+function LexiconDetails({
+  wordObject,
+  verseKey,
+  getLexiconData,
+  translate,
+}) {
+  let message = null;
+
+  if (getLexiconData) {
+    const strong = wordObject?.strong || wordObject?.strongs;
+
+    if (strong) {
+      const [chapter, verse] = verseKey?.split(':') || [];
+      const lexiconData = lookupStrongsNumbers(strong, (lexiconId, entryId) => (
+        getLexiconData(lexiconId, entryId, { chapter, verse })
+      ));
+
+      if (hasLexiconPopupData(lexiconData)) {
+        return <LexiconPopupContent wordObject={wordObject} lexiconData={lexiconData} translate={translate} />;
+      }
+
+      if (lexiconData) {
+        return (
+          <WordLexiconDetails
+            lexiconData={lexiconData}
+            wordObject={wordObject}
+            translate={translate || translate_}
+            isHebrew={!!lexiconData['uhl']}
+          />
+        );
+      }
+    }
+    message = `Lexicon Data not found !`;
+  }
+
+  // show basic word data if getLexiconData not defined
+  return <OriginalWordObject verseObject={wordObject} message={message}/>;
+}
+
+LexiconDetails.propTypes = {
+  wordObject: PropTypes.object.isRequired,
+  verseKey: PropTypes.string,
+  getLexiconData: PropTypes.func,
+  translate: PropTypes.func,
+};
 
 function AlignedWordsObject({
   children,
@@ -74,40 +125,18 @@ function AlignedWordsObject({
 
   let component = words;
 
-  function getOriginalWordObject(index, wordObject) {
-    let message = null;
-    const strong = wordObject?.strong || wordObject?.strongs;
-
-    if (getLexiconData) {
-      if (strong) {
-        const lexiconData = lookupStrongsNumbers(strong, getLexiconData);
-
-        if (lexiconData) {
-          const isHebrew = lexiconData['uhl'];
-          return (
-            <WordLexiconDetails
-              key={index}
-              lexiconData={lexiconData}
-              wordObject={wordObject}
-              translate={translate || translate_}
-              isHebrew={!!isHebrew}
-            />
-          );
-        }
-      }
-      message = `Lexicon Data not found !`;
-    }
-
-    // show basic word data if getLexiconData not defined
-    return <OriginalWordObject key={index} verseObject={wordObject} message={message}/>;
-  }
-
   if (!disableWordPopover) {
-    const _originalWords = originalWords.map((verseObject, index) => getOriginalWordObject(index, verseObject));
-
     component = (
       <Tooltip
-        title={<>{_originalWords}</>}
+        title={originalWords.map((wordObject, index) => (
+          <LexiconDetails
+            key={index}
+            wordObject={wordObject}
+            verseKey={verseKey}
+            getLexiconData={getLexiconData}
+            translate={translate}
+          />
+        ))}
         open={isOpen}
         onOpen={handleOpen}
         onClose={handleClose}
@@ -137,7 +166,10 @@ AlignedWordsObject.propTypes = {
   originalWords: PropTypes.arrayOf(PropTypes.object),
   /** disable popovers for aligned and original language words */
   disableWordPopover: PropTypes.bool,
-  /** optional function to lookup lexicon data */
+  /**
+   * optional function to lookup lexicon data: (lexiconId, entryId, { chapter, verse }) => { [lexiconId]: { [entryId]: gloss } }.
+   * If a gloss has `popup`, it is shown by LexiconPopupContent.
+   */
   getLexiconData: PropTypes.func,
   /** optional function for localization */
   translate: PropTypes.func,
@@ -151,7 +183,7 @@ const useStyles = makeStyles((theme) => ({
     color: theme.palette.text.primary,
     border: `1px solid ${theme.palette.divider}`,
     boxShadow: theme.shadows[3],
-    maxWidth: 420,
+    maxWidth: 460,
     // the popup flips below the word if there is no room above it. At just under half the window, a long entry always
     // fits on one of the sides, and the rest of it can be scrolled to.
     boxSizing: 'border-box',
