@@ -96,20 +96,22 @@ function LexiconPopupContent({ wordObject, lexiconData, translate }) {
     } = (gloss && gloss.popup) || {};
     // the short gloss is often the same as one of the senses
     const isBriefListed = [verseSense, ...otherSenses].some(sense => sense && !sense.lemma && sense.glosses === brief);
+    const shownBrief = isBriefListed ? '' : brief;
     const shownLemma = lemma || (index === 0 ? wordObject.lemma : '');
 
     return (
       <div key={index} className={index ? `${classes.part} ${classes.nextPart}` : classes.part}>
         <div>
           <bdi className={classes.word}>{word}</bdi>
-          {strongs && shownLemma && (
-            <span className={classes.lemma}>
-              {translate_('lemma')} <bdi className={classes.original}>{shownLemma}</bdi>
-            </span>
-          )}
-          {partOfSpeech && <em className={classes.partOfSpeech}>{partOfSpeech}</em>}
+          <em>
+            {shownBrief && <strong>{shownBrief}</strong>}
+            {shownBrief && partOfSpeech && ' · '}
+            {partOfSpeech}
+          </em>
         </div>
-        {brief && !isBriefListed && <div className={classes.brief}>{brief}</div>}
+        {strongs && shownLemma && (
+          <div><strong>{translate_('lemma')}</strong> <bdi className={classes.original}>{shownLemma}</bdi></div>
+        )}
         {morph && <div className={classes.small}><strong>{translate_('morphology')}</strong> {morph}</div>}
         {strongs && <div className={classes.small}><strong>{translate_('strongs')}</strong> {strongs}</div>}
         {verseSense && (
@@ -129,7 +131,7 @@ function LexiconPopupContent({ wordObject, lexiconData, translate }) {
               {otherSenses.map((sense, i) => <li key={i}><Sense {...sense} classes={classes} /></li>)}
             </ol>
             {!!hiddenSensesCount && (
-              <div className={classes.small}>{translate_('lexicon_popup.more_senses', { count: hiddenSensesCount })}</div>
+              <div className={classes.more}>{translate_('lexicon_popup.more_senses', { count: hiddenSensesCount })}</div>
             )}
           </div>
         )}
@@ -159,17 +161,15 @@ LexiconPopupContent.propTypes = {
 };
 
 const ORIGINAL_FONTS = 'Ezra, "Noto Sans"'; // Ezra has only the Hebrew characters, so Greek is shown in Noto Sans
+const SECONDARY_COLOR = '#424242'; // the theme's secondary text color is too light to read easily at these sizes
 
 const useStyles = makeStyles((theme) => ({
   part: { fontSize: '1.05rem' },
   word: { fontFamily: ORIGINAL_FONTS, fontSize: '1.6em', fontWeight: 'bold', marginRight: 10 },
   original: { fontFamily: ORIGINAL_FONTS, fontSize: '1.2em' },
-  lemma: { marginRight: 10 },
-  partOfSpeech: { color: theme.palette.text.secondary },
-  brief: { fontWeight: 'bold' },
-  small: { color: theme.palette.text.secondary, fontSize: '0.9em' },
-  heading: { color: theme.palette.text.secondary, fontSize: '0.85em', fontWeight: 'bold' },
-  topic: { color: theme.palette.text.secondary, fontWeight: 'normal' },
+  small: { fontSize: '0.9em' },
+  heading: { fontSize: '0.85em', fontWeight: 'bold' },
+  topic: { color: SECONDARY_COLOR, fontWeight: 'normal' },
   verseSense: {
     backgroundColor: 'rgba(49, 173, 227, 0.1)',
     borderLeft: '3px solid #31ADE3',
@@ -178,7 +178,8 @@ const useStyles = makeStyles((theme) => ({
   },
   section: { marginTop: 8 },
   senses: { margin: 0, paddingLeft: '1.6em' },
-  source: { color: theme.palette.text.secondary, fontSize: '0.8em', marginTop: 8 },
+  more: { color: SECONDARY_COLOR, fontSize: '0.9em' },
+  source: { color: SECONDARY_COLOR, fontSize: '0.8em', marginTop: 8 },
   nextPart: { borderTop: `1px solid ${theme.palette.divider}`, marginTop: 8, paddingTop: 4 },
 }));
 

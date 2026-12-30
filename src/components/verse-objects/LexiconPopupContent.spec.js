@@ -25,7 +25,7 @@ describe('LexiconPopupContent', () => {
     const popupContent = show(verb, { uhl: { 1254: { popup } } });
     const text = popupContent.text();
     expect(text).toContain('Lemma: בָּרָא');
-    expect(text).toContain(brief);
+    expect(text.startsWith(`${verb.text}${brief} · verbLemma:`)).toBe(true);
     expect(text).toContain('Strongs: H1254a');
     expect(popupContent.find('[data-test="lexicon-verse-sense"]').text())
       .toEqual('Listed for this verseto create · Createto bring into existence');
@@ -38,6 +38,14 @@ describe('LexiconPopupContent', () => {
   it('leaves out the short gloss when it is the same as a sense', () => {
     const text = show(verb, { uhl: { 1254: { popup: { ...popup, brief: 'to clear' } } } }).text();
     expect(text.split('to clear')).toHaveLength(2);
+  });
+
+  it('shows the short gloss of a basic entry next to the word', () => {
+    const basic = { ...popup, partOfSpeech: '', verseSense: null, otherSenses: [], hiddenSensesCount: 0, text: 'long text' };
+    const text = show(verb, { uhl: { 1254: { popup: basic } } }).text();
+    expect(text.startsWith(`${verb.text}${brief}Lemma:`)).toBe(true);
+    expect(text.split(brief)).toHaveLength(2);
+    expect(text).toContain('long text');
   });
 
   it('highlights nothing when no sense is listed for the verse', () => {
