@@ -1,7 +1,7 @@
-import React, { useState, useContext } from 'react';
+import React, { useState, useContext, useRef } from 'react';
 import PropTypes from 'prop-types';
 import { makeStyles } from '@material-ui/core/styles';
-import { Popover } from '@material-ui/core';
+import { Tooltip } from '@material-ui/core';
 
 // TRICKY - importing from direct path gets around exported css styles which crashes nextjs
 import { lookupStrongsNumbers } from 'tc-ui-toolkit/lib/ScripturePane/helpers/lexiconHelpers';
@@ -21,26 +21,26 @@ function AlignedWordsObject({
   translate,
 }) {
   const classes = useStyles();
-  const [popupPosition, setPopupPosition] = useState(null);
-  const [readyToShow, setReadyToShow] = useState(false);
+  const [isOpen, setIsOpen] = useState(false);
+  const isPressed = useRef(false); // true after a mouse button is pressed on the word, until the mouse enters it again
 
-  const handleOpen = (event) => {
-    setReadyToShow(false); // make sure cleared
+  const handleMouseEnter = (event) => {
+    isPressed.current = !!event.buttons; // buttons are depressed when dragging (i.e. selecting text)
+  };
 
-    if (!event.buttons) { // only show popup if buttons not depressed (i.e. not selection text)
-      setPopupPosition(event.currentTarget); // save the anchor element for positioning
+  const handleMouseDown = () => { // don't cover the text while it is being selected
+    isPressed.current = true;
+    setIsOpen(false);
+  };
 
-      delay(intervalBeforePopup).then(() => {
-        setReadyToShow(true);
-      });
-    } else { // if dragging make position for popup is cleared
-      setPopupPosition(null);
+  const handleOpen = () => {
+    if (!isPressed.current) {
+      setIsOpen(true);
     }
   };
 
   const handleClose = () => {
-    setPopupPosition(null);
-    setReadyToShow(false);
+    setIsOpen(false);
   };
 
   let selected;
@@ -103,41 +103,29 @@ function AlignedWordsObject({
   }
 
   if (!disableWordPopover) {
-    const openPopup = readyToShow && Boolean(popupPosition);
-    const id = openPopup ? 'popover' : undefined;
     const _originalWords = originalWords.map((verseObject, index) => getOriginalWordObject(index, verseObject));
 
     component = (
-      <>
+      <Tooltip
+        title={<>{_originalWords}</>}
+        open={isOpen}
+        onOpen={handleOpen}
+        onClose={handleClose}
+        enterDelay={intervalBeforePopup}
+        enterNextDelay={intervalBeforePopup}
+        placement="top"
+        interactive // keeps the popup open while the mouse is over it, so that it can be scrolled
+        classes={{ tooltip: classes.tooltip }}
+      >
         <span
-          aria-describedby={id}
           aria-haspopup="true"
-          onMouseEnter={handleOpen}
-          onMouseLeave={handleClose}
-          className={openPopup ? classes.open : classes.closed}
+          onMouseEnter={handleMouseEnter}
+          onMouseDown={handleMouseDown}
+          className={isOpen ? classes.open : classes.closed}
         >
           {words}
         </span>
-        <Popover
-          id={id}
-          open={openPopup}
-          anchorEl={popupPosition}
-          onClose={handleClose}
-          className={classes.popover}
-          classes={{ paper: classes.paper }}
-          anchorOrigin={{
-            vertical: 'bottom',
-            horizontal: 'left',
-          }}
-          transformOrigin={{
-            vertical: 'top',
-            horizontal: 'left',
-          }}
-          disableRestoreFocus
-        >
-          <>{_originalWords}</>
-        </Popover>
-      </>
+      </Tooltip>
     );
   }
 
@@ -158,20 +146,33 @@ AlignedWordsObject.propTypes = {
 const useStyles = makeStyles((theme) => ({
   open: { backgroundColor: 'lightgoldenrodyellow' },
   closed: {},
-  popover: { pointerEvents: 'none' },
-  paper: { padding: theme.spacing(1) },
+  tooltip: {
+    backgroundColor: theme.palette.background.paper,
+    color: theme.palette.text.primary,
+    border: `1px solid ${theme.palette.divider}`,
+    boxShadow: theme.shadows[3],
+    maxWidth: 420,
+    // the popup flips below the word if there is no room above it. At just under half the window, a long entry always
+    // fits on one of the sides, and the rest of it can be scrolled to.
+    boxSizing: 'border-box',
+    maxHeight: 'calc(50vh - 48px)',
+    overflowY: 'auto',
+    fontSize: '0.9rem',
+    fontWeight: 'normal',
+    lineHeight: 1.4,
+    padding: theme.spacing(1.5),
+    // macOS hides scroll bars until the user scrolls; one with its own style is always shown (when the content
+    // overflows). TRICKY - don't set scrollbar-width or scrollbar-color: Chrome then ignores these.
+    '&::-webkit-scrollbar': { width: 10 },
+    '&::-webkit-scrollbar-track': { backgroundColor: theme.palette.grey[200], borderRadius: 5 },
+    '&::-webkit-scrollbar-thumb': { backgroundColor: theme.palette.grey[500], borderRadius: 5 },
+  },
   selected: { backgroundColor: 'yellow' },
 }));
 
 // fallback translate function
 function translate_(key) {
   return key;
-}
-
-function delay(ms) {
-  return new Promise((resolve) =>
-      setTimeout(resolve, ms),
-  )
 }
 
 export default AlignedWordsObject;
