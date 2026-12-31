@@ -20,9 +20,11 @@ const DEFAULT_TEXT = {
   'lexicon_popup.other_senses': 'Other senses',
   'lexicon_popup.senses': 'Senses',
   'lexicon_popup.more_senses': 'and {{count}} more',
+  'lexicon_popup.close': 'Close',
 };
 
-function localize(translate, key, params = {}) {
+/** translates a key with the app's translate function, or else uses the English text */
+export function localize(translate, key, params = {}) {
   const text = translate && translate(key, params);
 
   if (text && text !== key) {
