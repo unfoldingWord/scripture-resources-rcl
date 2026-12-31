@@ -1,7 +1,13 @@
-import React, { useState, useContext, useRef } from 'react';
+import React, {
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import PropTypes from 'prop-types';
 import { makeStyles } from '@material-ui/core/styles';
-import { Tooltip } from '@material-ui/core';
+import { IconButton, Tooltip } from '@material-ui/core';
+import { Close } from '@material-ui/icons';
 
 // TRICKY - importing from direct path gets around exported css styles which crashes nextjs
 import { lookupStrongsNumbers } from 'tc-ui-toolkit/lib/ScripturePane/helpers/lexiconHelpers';
@@ -9,9 +15,12 @@ import { default as WordLexiconDetails } from 'tc-ui-toolkit/lib/WordLexiconDeta
 
 import { SelectionsContext } from '../selections/Selections.context';
 import { WordObject, OriginalWordObject } from '.';
-import LexiconPopupContent, { hasLexiconPopupData } from './LexiconPopupContent';
+import LexiconPopupContent, { hasLexiconPopupData, localize } from './LexiconPopupContent';
 
 const intervalBeforePopup = 500;  // delay 1/2 sec. before showing popup
+
+// the popup that a click keeps open, as { current: <id> }; while there is one, hovering other words doesn't open theirs
+const pinnedPopup = { current: null };
 
 /**
  * The lexicon details of an original language word. It is rendered only while the popup is open, so the lookup uses the
@@ -73,6 +82,9 @@ function AlignedWordsObject({
 }) {
   const classes = useStyles();
   const [isOpen, setIsOpen] = useState(false);
+  const [isPinned, setIsPinned] = useState(false); // true after a click on the word, which keeps the popup open
+  const wordRef = useRef(null);
+  const popupRef = useRef(null);
   const isPressed = useRef(false); // true after a mouse button is pressed on the word, until the mouse enters it again
 
   const handleMouseEnter = (event) => {
@@ -81,18 +93,80 @@ function AlignedWordsObject({
 
   const handleMouseDown = () => { // don't cover the text while it is being selected
     isPressed.current = true;
+
+    if (!isPinned) {
+      setIsOpen(false);
+    }
+  };
+
+  const closePopup = () => {
+    setIsPinned(false);
     setIsOpen(false);
   };
 
+  const handleClick = () => { // keep the popup open, or close it if it was already kept open
+    const isSelectingText = !!window.getSelection()?.toString();
+
+    if (isPinned || isSelectingText) {
+      closePopup();
+    } else {
+      setIsPinned(true);
+      setIsOpen(true);
+    }
+  };
+
   const handleOpen = () => {
-    if (!isPressed.current) {
+    if (!isPressed.current && !pinnedPopup.current) {
       setIsOpen(true);
     }
   };
 
   const handleClose = () => {
-    setIsOpen(false);
+    if (!isPinned) {
+      setIsOpen(false);
+    }
   };
+
+  // close a pinned popup with Escape, or a click outside of it
+  useEffect(() => {
+    if (!isPinned) {
+      return undefined;
+    }
+
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') {
+        closePopup();
+      }
+    };
+
+    const handleOutsideMouseDown = ({ target }) => {
+      const popup = popupRef.current?.closest('[role="tooltip"]'); // includes its padding and scroll bar
+
+      if (!wordRef.current?.contains(target) && !popup?.contains(target)) {
+        closePopup();
+      }
+    };
+
+    pinnedPopup.current = popupRef;
+    // capture, so that these are called even if the event is stopped
+    document.addEventListener('keydown', handleKeyDown, true);
+    document.addEventListener('mousedown', handleOutsideMouseDown, true);
+
+    return () => {
+      if (pinnedPopup.current === popupRef) { // TRICKY - another word may have been pinned already
+        pinnedPopup.current = null;
+      }
+      document.removeEventListener('keydown', handleKeyDown, true);
+      document.removeEventListener('mousedown', handleOutsideMouseDown, true);
+    };
+  }, [isPinned]);
+
+  // TRICKY - when the verse changes, this component can be reused for a word of the new verse
+  const wordKey = [verseKey, ...(originalWords || []).map(({ text, content, strong }) => `${text || content} ${strong}`)].join('|');
+
+  useEffect(() => {
+    closePopup();
+  }, [wordKey]);
 
   let selected;
   const _selectionsContext = useContext(SelectionsContext);
@@ -128,15 +202,29 @@ function AlignedWordsObject({
   if (!disableWordPopover) {
     component = (
       <Tooltip
-        title={originalWords.map((wordObject, index) => (
-          <LexiconDetails
-            key={index}
-            wordObject={wordObject}
-            verseKey={verseKey}
-            getLexiconData={getLexiconData}
-            translate={translate}
-          />
-        ))}
+        title={(
+          <div ref={popupRef} onClick={event => event.stopPropagation()}>
+            {isPinned && (
+              <IconButton
+                size="small"
+                onClick={closePopup}
+                aria-label={localize(translate, 'lexicon_popup.close')}
+                className={classes.close}
+              >
+                <Close fontSize="small" />
+              </IconButton>
+            )}
+            {originalWords.map((wordObject, index) => (
+              <LexiconDetails
+                key={index}
+                wordObject={wordObject}
+                verseKey={verseKey}
+                getLexiconData={getLexiconData}
+                translate={translate}
+              />
+            ))}
+          </div>
+        )}
         open={isOpen}
         onOpen={handleOpen}
         onClose={handleClose}
@@ -147,7 +235,9 @@ function AlignedWordsObject({
         classes={{ tooltip: classes.tooltip }}
       >
         <span
+          ref={wordRef}
           aria-haspopup="true"
+          onClick={handleClick}
           onMouseEnter={handleMouseEnter}
           onMouseDown={handleMouseDown}
           className={isOpen ? classes.open : classes.closed}
@@ -176,8 +266,9 @@ AlignedWordsObject.propTypes = {
 };
 
 const useStyles = makeStyles((theme) => ({
-  open: { backgroundColor: 'lightgoldenrodyellow' },
+  open: { backgroundColor: 'lightgoldenrodyellow', cursor: 'pointer' },
   closed: {},
+  close: { float: 'right', position: 'sticky', top: 0 }, // stays in view when the popup is scrolled
   tooltip: {
     backgroundColor: theme.palette.background.paper,
     color: theme.palette.text.primary,
