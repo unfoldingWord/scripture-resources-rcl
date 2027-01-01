@@ -8,10 +8,14 @@ const slave = word('δοῦλος', 'G14010');
 const god = word('θεός', 'G23160');
 const getLexiconData = (lexiconId, entryId) => ({ [lexiconId]: { [entryId]: { popup: { text: `entry ${entryId}` } } } });
 
-const Verse = ({ words }) => (
+const onOpenArticle = jest.fn();
+const verseSense = { glosses: 'belt', topic: '', definition: '', articles: ['articles/realia-6.6.md'] };
+const getArticleData = (lexiconId, entryId) => ({ [lexiconId]: { [entryId]: { popup: { verseSense, onOpenArticle } } } });
+
+const Verse = ({ words, getData = getLexiconData }) => (
   <div>
     {words.map((object, index) => (
-      <AlignedWordsObject key={index} verseKey='1:1' originalWords={[object]} getLexiconData={getLexiconData}>
+      <AlignedWordsObject key={index} verseKey='1:1' originalWords={[object]} getLexiconData={getData}>
         {[object]}
       </AlignedWordsObject>
     ))}
@@ -76,6 +80,15 @@ describe('AlignedWordsObject popup', () => {
     clickWord(1);
     expect(document.querySelectorAll('[role="tooltip"]')).toHaveLength(1);
     expect(popup().textContent).toContain('entry 2316');
+  });
+
+  it('opens an article from a popup that is kept open, and closes the popup', () => {
+    act(() => { verse.setProps({ getData: getArticleData }); });
+    clickWord(0);
+    const button = [...popup().querySelectorAll('button')].find(({ textContent }) => textContent === 'Background article');
+    send(button, new MouseEvent('click', { bubbles: true }));
+    expect(onOpenArticle).toHaveBeenCalledWith('articles/realia-6.6.md');
+    expect(popup()).toBeNull();
   });
 
   it('is closed when the word changes', () => {

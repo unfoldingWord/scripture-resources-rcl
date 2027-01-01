@@ -72,3 +72,11 @@ typings/
 
 # next.js build output
 .next
+/.idea/inspectionProfiles/Project_Default.xml
+/.idea/jsLinters/jshint.xml
+/.idea/$CACHE_FILE$
+/.idea/.gitignore
+/.idea/misc.xml
+/.idea/modules.xml
+/.idea/scripture-resources-rcl.iml
+/.idea/vcs.xml

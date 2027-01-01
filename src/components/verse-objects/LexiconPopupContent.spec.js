@@ -1,6 +1,6 @@
 import React from 'react';
 import { mount } from 'enzyme';
-import LexiconPopupContent, { hasLexiconPopupData } from './LexiconPopupContent';
+import LexiconPopupContent, { getCommentStart, hasLexiconPopupData } from './LexiconPopupContent';
 
 const popup = {
   lemma: 'בָּרָא',
@@ -69,6 +69,75 @@ describe('LexiconPopupContent', () => {
     expect(text).toContain('y 2 más');
     expect(text).toContain('Listed for this verse');
     expect(text).toContain('a <b>place</b>');
+  });
+});
+
+describe('comment and articles of the sense for the verse', () => {
+  const longComment = `${'word '.repeat(100)}end`;
+  const showDetails = (details, props, onOpenArticle = jest.fn()) => mount(
+    <div>
+      <LexiconPopupContent
+        wordObject={verb}
+        lexiconData={{ uhl: { 1254: { popup: { ...popup, verseSense: { ...popup.verseSense, ...details }, onOpenArticle } } } }}
+        {...props}
+      />
+    </div>
+  );
+  const hint = 'Click the word to keep this open and read more';
+
+  it('shows a short comment in full, without a button', () => {
+    const content = showDetails({ comment: 'Short advice.', articles: [] }, { isPinned: false });
+    expect(content.find('[data-test="lexicon-comment"]').text()).toEqual('UBS commentShort advice.');
+    expect(content.find('button')).toHaveLength(0);
+    expect(content.text()).not.toContain(hint);
+  });
+
+  it('opens and closes the rest of a long comment while the popup is kept open', () => {
+    const content = showDetails({ comment: longComment }, { isPinned: true });
+    expect(content.text()).not.toContain('end');
+    content.find('button').simulate('click');
+    expect(content.text()).toContain(longComment);
+    expect(content.find('button').text()).toEqual('Show less');
+    content.find('button').simulate('click');
+    expect(content.text()).not.toContain('end');
+  });
+
+  it('says how to read more while hovering', () => {
+    const content = showDetails({ comment: longComment, articles: ['articles/a.md'] }, { isPinned: false });
+    expect(content.find('button')).toHaveLength(0);
+    expect(content.find('[data-test="lexicon-articles"]').text()).toEqual('Background article');
+    expect(content.text()).toContain(hint);
+  });
+
+  it('opens an article and then closes the popup', () => {
+    const onOpenArticle = jest.fn();
+    const onClose = jest.fn();
+    const content = showDetails({ articles: ['articles/a.md', 'articles/b.md'] }, { isPinned: true, onClose }, onOpenArticle);
+    expect(content.find('button').map(button => button.text())).toEqual(['Background article 1', 'Background article 2']);
+    content.find('button').at(1).simulate('click');
+    expect(onOpenArticle).toHaveBeenCalledWith('articles/b.md');
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows only the start of the comment in a popup that cannot be kept open', () => {
+    const content = showDetails({ comment: longComment, articles: ['articles/a.md'] });
+    expect(content.text()).toContain('…');
+    expect(content.find('button')).toHaveLength(0);
+    expect(content.find('[data-test="lexicon-articles"]')).toHaveLength(0);
+    expect(content.text()).not.toContain(hint);
+  });
+
+  it('shows no articles if the app cannot open them', () => {
+    const content = showDetails({ articles: ['articles/a.md'] }, { isPinned: true }, null);
+    expect(content.find('[data-test="lexicon-articles"]')).toHaveLength(0);
+  });
+});
+
+describe('getCommentStart', () => {
+  it('ends at a word, and is not used to hide only a few characters', () => {
+    expect(getCommentStart('a'.repeat(350))).toEqual('a'.repeat(350));
+    expect(getCommentStart(`${'a'.repeat(298)} ${'b'.repeat(100)}`)).toEqual(`${'a'.repeat(298)}…`);
+    expect(getCommentStart('a'.repeat(400))).toEqual(`${'a'.repeat(300)}…`);
   });
 });
 

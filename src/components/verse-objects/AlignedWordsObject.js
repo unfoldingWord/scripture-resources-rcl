@@ -31,6 +31,8 @@ function LexiconDetails({
   verseKey,
   getLexiconData,
   translate,
+  isPinned,
+  onClose,
 }) {
   let message = null;
 
@@ -44,7 +46,15 @@ function LexiconDetails({
       ));
 
       if (hasLexiconPopupData(lexiconData)) {
-        return <LexiconPopupContent wordObject={wordObject} lexiconData={lexiconData} translate={translate} />;
+        return (
+          <LexiconPopupContent
+            wordObject={wordObject}
+            lexiconData={lexiconData}
+            translate={translate}
+            isPinned={isPinned}
+            onClose={onClose}
+          />
+        );
       }
 
       if (lexiconData) {
@@ -70,6 +80,8 @@ LexiconDetails.propTypes = {
   verseKey: PropTypes.string,
   getLexiconData: PropTypes.func,
   translate: PropTypes.func,
+  isPinned: PropTypes.bool,
+  onClose: PropTypes.func,
 };
 
 function AlignedWordsObject({
@@ -221,6 +233,8 @@ function AlignedWordsObject({
                 verseKey={verseKey}
                 getLexiconData={getLexiconData}
                 translate={translate}
+                isPinned={isPinned}
+                onClose={closePopup}
               />
             ))}
           </div>
