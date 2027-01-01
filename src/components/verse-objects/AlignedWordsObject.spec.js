@@ -9,7 +9,8 @@ const god = word('θεός', 'G23160');
 const getLexiconData = (lexiconId, entryId) => ({ [lexiconId]: { [entryId]: { popup: { text: `entry ${entryId}` } } } });
 
 const onOpenArticle = jest.fn();
-const verseSense = { glosses: 'belt', topic: '', definition: '', articles: ['articles/realia-6.6.md'] };
+const longComment = `${'word '.repeat(100)}end`;
+const verseSense = { glosses: 'belt', topic: '', definition: '', comment: longComment, articles: ['articles/realia-6.6.md'] };
 const getArticleData = (lexiconId, entryId) => ({ [lexiconId]: { [entryId]: { popup: { verseSense, onOpenArticle } } } });
 
 const Verse = ({ words, getData = getLexiconData }) => (
@@ -89,6 +90,46 @@ describe('AlignedWordsObject popup', () => {
     send(button, new MouseEvent('click', { bubbles: true }));
     expect(onOpenArticle).toHaveBeenCalledWith('articles/realia-6.6.md');
     expect(popup()).toBeNull();
+  });
+
+  describe('while hovering', () => {
+    const isOpen = () => !!popup();
+    const findButton = name => [...popup().querySelectorAll('button')].find(({ textContent }) => textContent === name);
+    const click = target => send(target, new MouseEvent('click', { bubbles: true }));
+    const leave = (target) => {
+      send(target, new MouseEvent('mouseout', { bubbles: true, relatedTarget: document.body }));
+      act(() => { jest.runAllTimers(); }); // the first timers start the closing transition, and these finish it
+    };
+    const getWord = () => verse.find('span[aria-haspopup="true"]').at(0).getDOMNode();
+
+    beforeEach(() => {
+      onOpenArticle.mockClear();
+      act(() => { verse.setProps({ getData: getArticleData }); });
+      send(getWord(), new MouseEvent('mouseover', { bubbles: true, relatedTarget: document.body }));
+      expect(isOpen()).toBe(true);
+    });
+
+    it('closes when the mouse leaves, unless the popup was clicked', () => {
+      leave(getWord());
+      expect(isOpen()).toBe(false);
+      send(getWord(), new MouseEvent('mouseover', { bubbles: true, relatedTarget: document.body }));
+      click(popup().querySelector('[data-test="lexicon-verse-sense"]'));
+      leave(getWord());
+      expect(isOpen()).toBe(true);
+      expect(popup().querySelector('button[aria-label="Close"]')).not.toBeNull();
+    });
+
+    it('shows the whole comment and stays open with one click on Show more', () => {
+      click(findButton('Show more'));
+      leave(getWord());
+      expect(popup().textContent).toContain(longComment);
+    });
+
+    it('opens an article with one click, and closes', () => {
+      click(findButton('Background article'));
+      expect(onOpenArticle).toHaveBeenCalledTimes(1);
+      expect(isOpen()).toBe(false);
+    });
   });
 
   it('is closed when the word changes', () => {

@@ -83,13 +83,11 @@ describe('comment and articles of the sense for the verse', () => {
       />
     </div>
   );
-  const hint = 'Click the word to keep this open and read more';
 
   it('shows a short comment in full, without a button', () => {
     const content = showDetails({ comment: 'Short advice.', articles: [] }, { isPinned: false });
     expect(content.find('[data-test="lexicon-comment"]').text()).toEqual('UBS commentShort advice.');
     expect(content.find('button')).toHaveLength(0);
-    expect(content.text()).not.toContain(hint);
   });
 
   it('opens and closes the rest of a long comment while the popup is kept open', () => {
@@ -102,11 +100,9 @@ describe('comment and articles of the sense for the verse', () => {
     expect(content.text()).not.toContain('end');
   });
 
-  it('says how to read more while hovering', () => {
+  it('has the same buttons while hovering as while it is kept open', () => {
     const content = showDetails({ comment: longComment, articles: ['articles/a.md'] }, { isPinned: false });
-    expect(content.find('button')).toHaveLength(0);
-    expect(content.find('[data-test="lexicon-articles"]').text()).toEqual('Background article');
-    expect(content.text()).toContain(hint);
+    expect(content.find('button').map(button => button.text())).toEqual(['Show more', 'Background article']);
   });
 
   it('opens an article and then closes the popup', () => {
@@ -124,7 +120,6 @@ describe('comment and articles of the sense for the verse', () => {
     expect(content.text()).toContain('…');
     expect(content.find('button')).toHaveLength(0);
     expect(content.find('[data-test="lexicon-articles"]')).toHaveLength(0);
-    expect(content.text()).not.toContain(hint);
   });
 
   it('shows no articles if the app cannot open them', () => {

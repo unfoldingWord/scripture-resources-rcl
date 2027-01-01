@@ -25,7 +25,6 @@ const DEFAULT_TEXT = {
   'lexicon_popup.show_more': 'Show more',
   'lexicon_popup.show_less': 'Show less',
   'lexicon_popup.article': 'Background article',
-  'lexicon_popup.click_word': 'Click the word to keep this open and read more',
 };
 
 const COMMENT_START_LENGTH = 300; // characters of a long comment that are shown at first
@@ -89,8 +88,8 @@ export function getCommentStart(comment) {
 }
 
 /**
- * The comment on the sense for the verse, and links to its background articles. There are buttons only while the popup
- * is kept open, since otherwise it closes when the mouse leaves it.
+ * The comment on the sense for the verse, and links to its background articles. There are buttons only in a popup that
+ * can be kept open, which a click on them does.
  */
 function SenseDetails({
   comment = '', articles = [], onOpenArticle, isPinned, onClose, translate, classes,
@@ -115,8 +114,8 @@ function SenseDetails({
         <div className={classes.comment} data-test='lexicon-comment'>
           <div className={classes.heading}>{translate('lexicon_popup.comment')}</div>
           <span>{isExpanded ? comment : commentStart}</span>
-          {isLong && isPinned && ' '}
-          {isLong && isPinned && (
+          {isLong && canPin && ' '}
+          {isLong && canPin && (
             <button type='button' className={classes.link} aria-expanded={isExpanded} onClick={() => setIsExpanded(!isExpanded)}>
               {translate(isExpanded ? 'lexicon_popup.show_less' : 'lexicon_popup.show_more')}
             </button>
@@ -125,15 +124,12 @@ function SenseDetails({
       )}
       {!!shownArticles.length && (
         <div className={classes.articles} data-test='lexicon-articles'>
-          {shownArticles.map((path, index) => (isPinned ? (
+          {shownArticles.map((path, index) => (
             <button type='button' key={path} className={classes.link} onClick={() => openArticle(path)}>
               {getArticleLabel(index)}
             </button>
-          ) : <span key={path} className={classes.article}>{getArticleLabel(index)}</span>))}
+          ))}
         </div>
-      )}
-      {isPinned === false && (isLong || !!shownArticles.length) && (
-        <div className={classes.more}>{translate('lexicon_popup.click_word')}</div>
       )}
     </>
   );
@@ -240,8 +236,8 @@ LexiconPopupContent.propTypes = {
   /** optional function for localization */
   translate: PropTypes.func,
   /**
-   * true while the popup is kept open, so that it can have buttons; false if a click on the word would keep it open. Leave
-   * it out for a popup that can't be kept open: a long comment is then shortened, and articles are not shown.
+   * true while the popup is kept open; false if a click on it or the word would keep it open. Leave it out for a popup
+   * that can't be kept open: it has no buttons, so a long comment is shortened, and articles are not shown.
    */
   isPinned: PropTypes.bool,
   /** optional function to close the popup, called after opening an article */
@@ -266,7 +262,6 @@ const useStyles = makeStyles((theme) => ({
   },
   comment: { marginTop: 6, whiteSpace: 'pre-line' }, // comments can have several paragraphs
   articles: { marginTop: 6 },
-  article: { marginRight: 12 },
   link: {
     background: 'none',
     border: 0,

@@ -94,7 +94,7 @@ function AlignedWordsObject({
 }) {
   const classes = useStyles();
   const [isOpen, setIsOpen] = useState(false);
-  const [isPinned, setIsPinned] = useState(false); // true after a click on the word, which keeps the popup open
+  const [isPinned, setIsPinned] = useState(false); // true after a click on the word or popup, which keeps the popup open
   const wordRef = useRef(null);
   const popupRef = useRef(null);
   const isPressed = useRef(false); // true after a mouse button is pressed on the word, until the mouse enters it again
@@ -116,14 +116,18 @@ function AlignedWordsObject({
     setIsOpen(false);
   };
 
+  const keepOpen = () => {
+    setIsPinned(true);
+    setIsOpen(true);
+  };
+
   const handleClick = () => { // keep the popup open, or close it if it was already kept open
     const isSelectingText = !!window.getSelection()?.toString();
 
     if (isPinned || isSelectingText) {
       closePopup();
     } else {
-      setIsPinned(true);
-      setIsOpen(true);
+      keepOpen();
     }
   };
 
@@ -215,7 +219,7 @@ function AlignedWordsObject({
     component = (
       <Tooltip
         title={(
-          <div ref={popupRef} onClick={event => event.stopPropagation()}>
+          <div ref={popupRef}>
             {isPinned && (
               <IconButton
                 size="small"
@@ -245,6 +249,11 @@ function AlignedWordsObject({
         enterDelay={intervalBeforePopup}
         enterNextDelay={intervalBeforePopup}
         placement="top"
+        PopperProps={{
+          // TRICKY - capture, so that this is before the click of a button in the popup that closes it
+          onClickCapture: keepOpen,
+          onClick: event => event.stopPropagation(),
+        }}
         interactive // keeps the popup open while the mouse is over it, so that it can be scrolled
         classes={{ tooltip: classes.tooltip }}
       >
