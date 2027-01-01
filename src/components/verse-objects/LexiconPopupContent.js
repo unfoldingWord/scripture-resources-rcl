@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import PropTypes from 'prop-types';
 import { makeStyles } from '@material-ui/core/styles';
 
@@ -21,7 +21,14 @@ const DEFAULT_TEXT = {
   'lexicon_popup.senses': 'Senses',
   'lexicon_popup.more_senses': 'and {{count}} more',
   'lexicon_popup.close': 'Close',
+  'lexicon_popup.comment': 'UBS comment',
+  'lexicon_popup.show_more': 'Show more',
+  'lexicon_popup.show_less': 'Show less',
+  'lexicon_popup.article': 'Background article',
 };
+
+const COMMENT_START_LENGTH = 300; // characters of a long comment that are shown at first
+const COMMENT_MIN_HIDDEN = 50; // a comment is not shortened to hide less than this
 
 /** translates a key with the app's translate function, or else uses the English text */
 export function localize(translate, key, params = {}) {
@@ -72,6 +79,62 @@ export function hasLexiconPopupData(lexiconData) {
   return Object.values(lexiconData || {}).some(entries => Object.values(entries || {}).some(gloss => gloss && gloss.popup));
 }
 
+/** the start of a long comment, up to the end of a word, or the whole comment if it is not long */
+export function getCommentStart(comment) {
+  if (comment.length <= COMMENT_START_LENGTH + COMMENT_MIN_HIDDEN) {
+    return comment;
+  }
+  return `${comment.slice(0, COMMENT_START_LENGTH + 1).replace(/\s+\S*$/, '').slice(0, COMMENT_START_LENGTH)}…`;
+}
+
+/**
+ * The comment on the sense for the verse, and links to its background articles. There are buttons only in a popup that
+ * can be kept open, which a click on them does.
+ */
+function SenseDetails({
+  comment = '', articles = [], onOpenArticle, isPinned, onClose, translate, classes,
+}) {
+  const [isExpanded, setIsExpanded] = useState(false);
+  const commentStart = getCommentStart(comment);
+  const isLong = commentStart !== comment;
+  const canPin = isPinned !== undefined;
+  const shownArticles = canPin && onOpenArticle ? articles : [];
+  const getArticleLabel = index => (
+    `${translate('lexicon_popup.article')}${shownArticles.length > 1 ? ` ${index + 1}` : ''}`
+  );
+
+  const openArticle = (path) => {
+    onOpenArticle(path);
+    onClose && onClose(); // so that it doesn't cover the article
+  };
+
+  return (
+    <>
+      {comment && (
+        <div className={classes.comment} data-test='lexicon-comment'>
+          <div className={classes.heading}>{translate('lexicon_popup.comment')}</div>
+          <span>{isExpanded ? comment : commentStart}</span>
+          {isLong && canPin && ' '}
+          {isLong && canPin && (
+            <button type='button' className={classes.link} aria-expanded={isExpanded} onClick={() => setIsExpanded(!isExpanded)}>
+              {translate(isExpanded ? 'lexicon_popup.show_less' : 'lexicon_popup.show_more')}
+            </button>
+          )}
+        </div>
+      )}
+      {!!shownArticles.length && (
+        <div className={classes.articles} data-test='lexicon-articles'>
+          {shownArticles.map((path, index) => (
+            <button type='button' key={path} className={classes.link} onClick={() => openArticle(path)}>
+              {getArticleLabel(index)}
+            </button>
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
+
 function Sense({ glosses, topic, lemma, classes }) {
   return (
     <>
@@ -86,14 +149,16 @@ function Sense({ glosses, topic, lemma, classes }) {
  * What the lexicon popup shows for an original language word: its details, the sense that the lexicon lists for the
  * verse, and its other senses.
  */
-function LexiconPopupContent({ wordObject, lexiconData, translate }) {
+function LexiconPopupContent({
+  wordObject, lexiconData, translate, isPinned, onClose,
+}) {
   const classes = useStyles();
   const translate_ = (key, params) => localize(translate, key, params);
   const parts = getParts(wordObject, lexiconData, translate_);
 
   return parts.map(({ word, morph, strongs, gloss }, index) => {
     const {
-      lemma, partOfSpeech, brief, verseSense, otherSenses = [], hiddenSensesCount, source,
+      lemma, partOfSpeech, brief, verseSense, otherSenses = [], hiddenSensesCount, source, onOpenArticle,
       text = gloss && gloss.long, // a part without popup data, such as a message that its gloss is not loaded
     } = (gloss && gloss.popup) || {};
     // the short gloss is often the same as one of the senses
@@ -121,6 +186,15 @@ function LexiconPopupContent({ wordObject, lexiconData, translate }) {
             <div className={classes.heading}>{translate_('lexicon_popup.verse_sense')}</div>
             <strong><Sense {...verseSense} classes={classes} /></strong>
             {verseSense.definition && <div>{verseSense.definition}</div>}
+            <SenseDetails
+              comment={verseSense.comment}
+              articles={verseSense.articles}
+              onOpenArticle={onOpenArticle}
+              isPinned={isPinned}
+              onClose={onClose}
+              translate={translate_}
+              classes={classes}
+            />
           </div>
         )}
         {text && <div className={classes.section}>{text}</div>}
@@ -154,12 +228,20 @@ LexiconPopupContent.propTypes = {
   }).isRequired,
   /**
    * `{ [lexiconId]: { [entryId]: gloss } }`, where gloss.popup is `{ lemma, partOfSpeech, brief, text, verseSense,
-   * otherSenses, hiddenSensesCount, source }`. verseSense is `{ glosses, topic, definition }` or null, and otherSenses
-   * is an array of `{ glosses, topic, lemma }`.
+   * otherSenses, hiddenSensesCount, source, onOpenArticle }`. verseSense is `{ glosses, topic, definition, comment,
+   * articles }` or null, and otherSenses is an array of `{ glosses, topic, lemma }`. articles has the paths of background
+   * articles, and onOpenArticle(path) opens one. comment, articles and onOpenArticle are optional.
    */
   lexiconData: PropTypes.object.isRequired,
   /** optional function for localization */
   translate: PropTypes.func,
+  /**
+   * true while the popup is kept open; false if a click on it or the word would keep it open. Leave it out for a popup
+   * that can't be kept open: it has no buttons, so a long comment is shortened, and articles are not shown.
+   */
+  isPinned: PropTypes.bool,
+  /** optional function to close the popup, called after opening an article */
+  onClose: PropTypes.func,
 };
 
 const ORIGINAL_FONTS = 'Ezra, "Noto Sans"'; // Ezra has only the Hebrew characters, so Greek is shown in Noto Sans
@@ -177,6 +259,18 @@ const useStyles = makeStyles((theme) => ({
     borderLeft: '3px solid #31ADE3',
     marginTop: 8,
     padding: '4px 8px',
+  },
+  comment: { marginTop: 6, whiteSpace: 'pre-line' }, // comments can have several paragraphs
+  articles: { marginTop: 6 },
+  link: {
+    background: 'none',
+    border: 0,
+    color: '#014263',
+    cursor: 'pointer',
+    font: 'inherit',
+    margin: '0 12px 0 0',
+    padding: 0,
+    textDecoration: 'underline',
   },
   section: { marginTop: 8 },
   senses: { margin: 0, paddingLeft: '1.6em' },
